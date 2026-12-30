@@ -21,48 +21,76 @@ export function isHtmlRequest(request: NextRequest): boolean {
   return accept.includes('text/html') || accept.includes('*/*') || !accept;
 }
 
+export interface SecurityHeadersContext {
+  nonce: string;
+  requestHeaders: Headers;
+  cspHeaderName?: 'Content-Security-Policy' | 'Content-Security-Policy-Report-Only';
+  cspValue?: string;
+  reportToHeaderValue?: string;
+}
+
+export function createSecurityRequestContext(
+  request: NextRequest
+): SecurityHeadersContext {
+  const nonce = generateNonce();
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+
+  if (!isHtmlRequest(request)) {
+    return { nonce, requestHeaders };
+  }
+
+  const profile: SecurityProfile =
+    (process.env.NODE_ENV as SecurityProfile) || 'production';
+  const mode = process.env.CSP_MODE === 'enforce' ? 'enforce' : 'report-only';
+  const reportUri = '/api/csp-report';
+  const reportToGroup = 'csp-endpoint';
+
+  const directives = buildCspDirectives({
+    nonce,
+    profile,
+    mode,
+    reportUri,
+    reportToGroup,
+  });
+
+  const cspValue = serializeCsp(directives);
+  const cspHeaderName =
+    mode === 'enforce'
+      ? 'Content-Security-Policy'
+      : 'Content-Security-Policy-Report-Only';
+
+  // Next.js reads the nonce for SSR <script> tags from the incoming request CSP header
+  requestHeaders.set('Content-Security-Policy', cspValue);
+
+  const reportToHeaderValue = JSON.stringify({
+    group: reportToGroup,
+    max_age: 10886400,
+    endpoints: [{ url: '/api/csp-report' }],
+  });
+
+  return {
+    nonce,
+    requestHeaders,
+    cspHeaderName,
+    cspValue,
+    reportToHeaderValue,
+  };
+}
+
 export function applySecurityHeaders(
   request: NextRequest,
-  response: NextResponse
+  response: NextResponse,
+  context?: SecurityHeadersContext
 ): { response: NextResponse; nonce: string } {
-  // Generate cryptographic random nonce for the request
-  const nonce = generateNonce();
+  const ctx = context ?? createSecurityRequestContext(request);
+  request.headers.set('x-nonce', ctx.nonce);
 
-  // Attach nonce to request headers so downstream Server Components / Layouts can access it
-  request.headers.set('x-nonce', nonce);
-
-  // Target response scoping: Apply full CSP headers only to HTML document requests
-  if (isHtmlRequest(request)) {
-    const profile: SecurityProfile =
-      (process.env.NODE_ENV as SecurityProfile) || 'production';
-    const mode = process.env.CSP_MODE === 'enforce' ? 'enforce' : 'report-only';
-    const reportUri = '/api/csp-report';
-    const reportToGroup = 'csp-endpoint';
-
-    const directives = buildCspDirectives({
-      nonce,
-      profile,
-      mode,
-      reportUri,
-      reportToGroup,
-    });
-
-    const cspValue = serializeCsp(directives);
-
-    const cspHeaderName =
-      mode === 'enforce'
-        ? 'Content-Security-Policy'
-        : 'Content-Security-Policy-Report-Only';
-
-    response.headers.set(cspHeaderName, cspValue);
-
-    // Modern Reporting API Report-To header
-    const reportToHeaderValue = JSON.stringify({
-      group: reportToGroup,
-      max_age: 10886400,
-      endpoints: [{ url: '/api/csp-report' }],
-    });
-    response.headers.set('Report-To', reportToHeaderValue);
+  if (ctx.cspHeaderName && ctx.cspValue) {
+    response.headers.set(ctx.cspHeaderName, ctx.cspValue);
+    if (ctx.reportToHeaderValue) {
+      response.headers.set('Report-To', ctx.reportToHeaderValue);
+    }
   }
 
   // Standard Security Headers applied to all document responses
@@ -75,5 +103,5 @@ export function applySecurityHeaders(
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
-  return { response, nonce };
+  return { response, nonce: ctx.nonce };
 }

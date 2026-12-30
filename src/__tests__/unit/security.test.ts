@@ -1,7 +1,11 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { generateNonce } from '@/lib/security/nonce';
 import { buildCspDirectives, serializeCsp } from '@/lib/security/csp';
-import { isHtmlRequest, applySecurityHeaders } from '@/lib/security/headers';
+import {
+  isHtmlRequest,
+  applySecurityHeaders,
+  createSecurityRequestContext,
+} from '@/lib/security/headers';
 import { parseCspReportPayload } from '@/lib/security/report';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -153,6 +157,27 @@ describe('Application Security Framework', () => {
       process.env.CSP_MODE = 'invalid-mode';
       const resInvalid = applySecurityHeaders(new NextRequest('http://localhost:3000/dashboard'), NextResponse.next()).response;
       expect(resInvalid.headers.has('Content-Security-Policy-Report-Only')).toBe(true);
+    });
+
+    it('forwards matching x-nonce and Content-Security-Policy request headers on NextResponse.next', () => {
+      process.env.CSP_MODE = 'enforce';
+      const req = new NextRequest('http://localhost:3000/login', {
+        headers: { accept: 'text/html' },
+      });
+
+      const securityContext = createSecurityRequestContext(req);
+      const nextResp = NextResponse.next({
+        request: { headers: securityContext.requestHeaders },
+      });
+      const { response, nonce } = applySecurityHeaders(req, nextResp, securityContext);
+
+      const forwardedNonce = response.headers.get('x-middleware-request-x-nonce');
+      const forwardedCsp = response.headers.get('x-middleware-request-content-security-policy');
+      const responseCsp = response.headers.get('Content-Security-Policy');
+
+      expect(forwardedNonce).toBe(nonce);
+      expect(forwardedCsp).toBe(responseCsp);
+      expect(responseCsp).toContain(`'nonce-${nonce}'`);
     });
   });
 
