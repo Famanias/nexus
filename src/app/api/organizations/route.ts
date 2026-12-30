@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { action, orgName, inviteCode, fullName, email, password, inviteToken, captchaToken } = body;
 
-    const secretKey = process.env.NEXT_PUBLIC_TURNSTILE_SECRET_KEY;
+    const secretKey = process.env.TURNSTILE_SECRET_KEY || process.env.NEXT_PUBLIC_TURNSTILE_SECRET_KEY;
     if (!secretKey) {
       return NextResponse.json(
         { error: 'Server configuration error: missing Turnstile Secret Key.' },

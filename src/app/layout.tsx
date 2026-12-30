@@ -7,8 +7,6 @@ import MuiThemeProvider from "@/components/shared/MuiThemeProvider";
 import { ToastProvider } from "@/lib/context/ToastContext";
 import SkipToContent from "@/components/shared/SkipToContent";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v15-appRouter";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -21,7 +19,7 @@ const blanka = localFont({
   display: "swap",
 });
 
-const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.nexxus.lol';
+const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://nexxus.lol').replace(/\/$/, '');
 
 export const viewport: Viewport = {
   themeColor: '#000000',
@@ -88,8 +86,6 @@ export default async function RootLayout({
             </ToastProvider>
           </MuiThemeProvider>
         </AppRouterCacheProvider>
-        <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   );

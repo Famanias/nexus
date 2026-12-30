@@ -3,8 +3,29 @@ import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
 
+export function resolveCallbackOrigin(
+  request: Request,
+  env: Partial<NodeJS.ProcessEnv> = process.env
+): string {
+  const isTrustedProxy =
+    env.NETLIFY === 'true' || Boolean(env.SITE_ID && env.URL) || Boolean(env.VERCEL);
+
+  if (isTrustedProxy) {
+    const rawHost = request.headers.get('x-forwarded-host');
+    const host = rawHost?.split(',')[0]?.trim();
+    if (host) {
+      const rawProto = request.headers.get('x-forwarded-proto');
+      const proto = rawProto?.split(',')[0]?.trim() || 'https';
+      return `${proto}://${host}`;
+    }
+  }
+
+  return new URL(request.url).origin;
+}
+
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  const origin = resolveCallbackOrigin(request);
   const code = searchParams.get('code');
   const next = searchParams.get('next') ?? '';
   const error = searchParams.get('error');

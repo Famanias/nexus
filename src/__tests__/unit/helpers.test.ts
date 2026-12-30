@@ -43,6 +43,8 @@ describe('url.ts getSiteUrl', () => {
     process.env = { ...originalEnv };
     delete process.env.NEXT_PUBLIC_SITE_URL;
     delete process.env.SITE_URL;
+    delete process.env.URL;
+    delete process.env.DEPLOY_PRIME_URL;
     delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
     delete process.env.VERCEL_URL;
   });
@@ -54,6 +56,24 @@ describe('url.ts getSiteUrl', () => {
   it('prioritizes NEXT_PUBLIC_SITE_URL when set', () => {
     process.env.NEXT_PUBLIC_SITE_URL = 'https://custom-domain.com/';
     expect(getSiteUrl()).toBe('https://custom-domain.com');
+  });
+
+  it('prefers NEXT_PUBLIC_SITE_URL over DEPLOY_PRIME_URL and URL', () => {
+    process.env.NEXT_PUBLIC_SITE_URL = 'https://custom-domain.com/';
+    process.env.DEPLOY_PRIME_URL = 'https://deploy-preview-4--nexus.netlify.app/';
+    process.env.URL = 'https://nexxus.lol/';
+    expect(getSiteUrl()).toBe('https://custom-domain.com');
+  });
+
+  it('prefers DEPLOY_PRIME_URL over URL on Netlify deploy previews', () => {
+    process.env.URL = 'https://nexxus.lol/';
+    process.env.DEPLOY_PRIME_URL = 'https://deploy-preview-4--nexus.netlify.app/';
+    expect(getSiteUrl()).toBe('https://deploy-preview-4--nexus.netlify.app');
+  });
+
+  it('falls back to Netlify URL when DEPLOY_PRIME_URL is unset', () => {
+    process.env.URL = 'https://nexxus.lol/';
+    expect(getSiteUrl()).toBe('https://nexxus.lol');
   });
 
   it('falls back to VERCEL_PROJECT_PRODUCTION_URL when defined', () => {

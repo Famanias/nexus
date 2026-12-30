@@ -35,7 +35,15 @@ export function getSiteUrl(request?: NextRequest): string {
     }
   }
 
-  // 3. Fallback to Vercel production URLs
+  // 3. Fallback to Netlify and Vercel deployment URLs
+  const deployPrimeUrl = process.env.DEPLOY_PRIME_URL?.trim();
+  if (deployPrimeUrl) {
+    return deployPrimeUrl.replace(/\/$/, '');
+  }
+  const netlifyUrl = process.env.URL?.trim();
+  if (netlifyUrl) {
+    return netlifyUrl.replace(/\/$/, '');
+  }
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
     return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
   }

@@ -66,6 +66,22 @@ describe('Application Security Framework', () => {
       expect(serialized).toContain("script-src 'self' 'nonce-my-nonce' 'strict-dynamic'");
       expect(serialized).toContain("report-uri /api/csp-report");
     });
+
+    it('excludes Vercel telemetry origins from production script-src and connect-src', () => {
+      const directives = buildCspDirectives({
+        nonce: 'test-nonce-789',
+        profile: 'production',
+        reportUri: '/api/csp-report',
+      });
+
+      const scriptSrc = directives['script-src'] ?? [];
+      const connectSrc = directives['connect-src'] ?? [];
+
+      expect(scriptSrc.some((origin) => origin.includes('vercel-analytics.com'))).toBe(false);
+      expect(scriptSrc.some((origin) => origin.includes('vitals.vercel-insights.com'))).toBe(false);
+      expect(connectSrc.some((origin) => origin.includes('vercel-analytics.com'))).toBe(false);
+      expect(connectSrc.some((origin) => origin.includes('vitals.vercel-insights.com'))).toBe(false);
+    });
   });
 
   describe('Targeted Response Scoping & Headers Applicator', () => {
