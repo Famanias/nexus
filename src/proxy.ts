@@ -1,6 +1,9 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { applySecurityHeaders } from './lib/security/headers';
+import {
+  applySecurityHeaders,
+  createSecurityRequestContext,
+} from './lib/security/headers';
 
 import { getEffectiveRole } from './lib/session';
 
@@ -28,7 +31,10 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  let supabaseResponse = NextResponse.next({ request });
+  const securityContext = createSecurityRequestContext(request);
+  let supabaseResponse = NextResponse.next({
+    request: { headers: securityContext.requestHeaders },
+  });
 
   const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   let supabaseUrl: string;
@@ -55,7 +61,14 @@ export async function proxy(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );
-          supabaseResponse = NextResponse.next({ request });
+          const updatedHeaders = new Headers(securityContext.requestHeaders);
+          const cookieHeader = request.headers.get('cookie');
+          if (cookieHeader !== null) {
+            updatedHeaders.set('cookie', cookieHeader);
+          }
+          supabaseResponse = NextResponse.next({
+            request: { headers: updatedHeaders },
+          });
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
           );
@@ -88,7 +101,7 @@ export async function proxy(request: NextRequest) {
     supabaseResponse.cookies.getAll().forEach((cookie) => {
       redirectResponse.cookies.set(cookie.name, cookie.value, cookie);
     });
-    return applySecurityHeaders(request, redirectResponse).response;
+    return applySecurityHeaders(request, redirectResponse, securityContext).response;
   };
 
   const isInviteRoute = pathname.startsWith('/invite/');
@@ -114,12 +127,12 @@ export async function proxy(request: NextRequest) {
     if (user && !isInviteRoute && (pathname === '/login' || pathname === '/register' || pathname === '/')) {
       return redirectWithCookies(new URL(`/dashboard/${role}`, request.url));
     }
-    return applySecurityHeaders(request, finalResponse).response;
+    return applySecurityHeaders(request, finalResponse, securityContext).response;
   }
 
   if (!user) {
     if (pathname.startsWith('/api/organizations') || pathname === '/auth/callback') {
-      return applySecurityHeaders(request, finalResponse).response;
+      return applySecurityHeaders(request, finalResponse, securityContext).response;
     }
     return redirectWithCookies(new URL('/login', request.url));
   }
@@ -135,7 +148,7 @@ export async function proxy(request: NextRequest) {
     return redirectWithCookies(new URL(`/dashboard/${role}`, request.url));
   }
 
-  return applySecurityHeaders(request, finalResponse).response;
+  return applySecurityHeaders(request, finalResponse, securityContext).response;
 }
 
 export const config = {

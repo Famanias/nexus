@@ -76,6 +76,7 @@ export default async function RootLayout({
       <body className={`${geistSans.variable} ${blanka.variable} antialiased`}>
         <script
           type="application/ld+json"
+          nonce={nonce}
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         <SkipToContent />
