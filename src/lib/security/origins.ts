@@ -20,23 +20,18 @@ const SHARED_ORIGINS = {
   turnstile: 'https://challenges.cloudflare.com',
   supabaseWs: 'wss://*.supabase.co',
   supabaseHttps: 'https://*.supabase.co',
-  vercelVitals: 'https://vitals.vercel-insights.com',
-  vercelAnalytics: 'https://*.vercel-analytics.com',
 };
 
 export const CSP_ORIGINS: Record<SecurityProfile, ProfileOrigins> = {
   development: {
     scriptSrc: [
       SHARED_ORIGINS.turnstile,
-      SHARED_ORIGINS.vercelAnalytics,
     ],
     styleSrc: [],
     connectSrc: [
       SHARED_ORIGINS.supabaseHttps,
       SHARED_ORIGINS.supabaseWs,
       SHARED_ORIGINS.turnstile,
-      SHARED_ORIGINS.vercelVitals,
-      SHARED_ORIGINS.vercelAnalytics,
       'http://localhost:*',
       'ws://localhost:*',
       'http://127.0.0.1:*',
@@ -54,15 +49,12 @@ export const CSP_ORIGINS: Record<SecurityProfile, ProfileOrigins> = {
   production: {
     scriptSrc: [
       SHARED_ORIGINS.turnstile,
-      SHARED_ORIGINS.vercelAnalytics,
     ],
     styleSrc: [],
     connectSrc: [
       SHARED_ORIGINS.supabaseHttps,
       SHARED_ORIGINS.supabaseWs,
       SHARED_ORIGINS.turnstile,
-      SHARED_ORIGINS.vercelVitals,
-      SHARED_ORIGINS.vercelAnalytics,
     ],
     frameSrc: [
       SHARED_ORIGINS.turnstile,
